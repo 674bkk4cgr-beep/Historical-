@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>高校世界史：中国史・インタラクティブ地図暗記</title>
+<style>
+:root {
+--bg-color: #f8f9fa;
+--card-bg: #ffffff;
+--text-color: #212529;
+--primary-color: #1a73e8;
+--accent-color: #d93025;
+--border-color: #dee2e6;
+}
+* {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+-webkit-tap-highlight-color: transparent;
+}
+body {
+background-color: var(--bg-color);
+color: var(--text-color);
+display: flex;
+flex-direction: column;
+height: 100vh;
+overflow: hidden;
+}
+/* 1. Header & Dynasties Bar */
+header {
+background-color: #1f2937;
+color: #ffffff;
+padding: 8px 12px;
+display: flex;
+flex-direction: column;
+gap: 6px;
+box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+z-index: 10;
+}
+.header-top {
+display: flex;
+justify-content: space-between;
+align-items: center;
+}
+.title {
+font-size: 1rem;
+font-weight: bold;
+}
+.mode-controls {
+display: flex;
+gap: 6px;
+}
+.btn {
+background-color: #374151;
+color: #fff;
+border: 1px solid #4b5563;
+padding: 4px 8px;
+border-radius: 4px;
+font-size: 0.75rem;
+cursor: pointer;
+transition: background 0.2s;
+}
+.btn.active {
+background-color: var(--primary-color);
+border-color: var(--primary-color);
+}
+/* Dynasties Scroll Bar */
+.dynasty-bar {
+display: flex;
+overflow-x: auto;
+gap: 6px;
+padding-bottom: 4px;
+scrollbar-width: thin;
+}
+.dynasty-bar::-webkit-scrollbar {
+height: 4px;
+}
+.dynasty-bar::-webkit-scrollbar-thumb {
+background: #4b5563;
+border-radius: 2px;
+}
+.dynasty-btn {
+white-space: nowrap;
+padding: 6px 12px;
+background: #374151;
+color: #d1d5db;
+border: none;
+border-radius: 16px;
+font-size: 0.85rem;
+font-weight: 600;
+cursor: pointer;
+flex-shrink: 0;
+}
+.dynasty-btn.active {
+background: #ef4444;
+color: #ffffff;
+}
+/* 2. Map Container */
+.map-container {
+position: relative;
+flex: 1;
+background-color: #e5e7eb;
+overflow: hidden;
+display: flex;
+justify-content: center;
+align-items: center;
+}
+canvas {
+touch-action: none;
+background-color: #dbeafe; /* 水面色 */
+}
+.map-toggles {
+position: absolute;
+top: 8px;
+right: 8px;
+display: flex;
+flex-direction: column;
+gap: 4px;
+background: rgba(255, 255, 255, 0.9);
+padding: 6px;
+border-radius: 6px;
+box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+font-size: 0.7rem;
+}
+.map-toggles label {
+display: flex;
+align-items: center;
+gap: 4px;
+cursor: pointer;
+}
+/* 3. Information Panel */
+.info-panel {
+height: 40%;
+min-height: 200px;
+max-height: 50vh;
+background: var(--card-bg);
+border-top: 2px solid var(--border-color);
+display: flex;
+flex-direction: column;
+box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+z-index: 5;
+}
+.info-header {
+padding: 8px 12px;
+background: #f3f4f6;
+border-bottom: 1px solid var(--border-color);
+display: flex;
+justify-content: space-between;
+align-items: center;
+}
+.info-title {
+font-weight: bold;
+font-size: 1rem;
+color: #111827;
+}
+.info-content {
+flex: 1;
+overflow-y: auto;
+padding: 12px;
+font-size: 0.85rem;
+line-height: 1.5;
+}
+.tag {
+display: inline-block;
+padding: 2px 6px;
+border-radius: 4px;
+font-size: 0.7rem;
+font-weight: bold;
+margin-right: 4px;
+margin-bottom: 4px;
+}
+.tag-star { background: #fef3c7; color: #92400e; }
+.tag-imp { background: #fee2e2; color: #991b1b; }
+.tag-sub { background: #e0e7ff; color: #3730a3; }
+.item-card {
+margin-bottom: 12px;
+padding: 8px;
+background: #f9fafb;
+border-left: 3px solid var(--primary-color);
+border-radius: 0 4px 4px 0;
+}
+.item-card h4 {
+font-size: 0.9rem;
+margin-bottom: 4px;
+color: #1f2937;
+}
+.play-controls {
+display: flex;
+align-items: center;
+gap: 8px;
+margin-top: 4px;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<!-- 1. ヘッダー & 王朝選択ボタン -->
+<header>
+<div class="header-top">
+<div class="title">高校世界史：中国史マップ</div>
+<div class="mode-controls">
+<button id="btn-normal" class="btn active" onclick="setMode('normal')">通常</button>
+<button id="btn-memorize" class="btn" onclick="setMode('memorize')">暗記</button>
+<button id="btn-auto" class="btn" onclick="toggleAutoPlay()">▶ 自動再生</button>
+</div>
+</div>
+<div class="dynasty-bar" id="dynasty-bar">
+<!-- JavaScriptでボタン動的生成 -->
+</div>
+</header>
+<!-- 2. 地図表示エリア (Canvas) -->
+<div class="map-container" id="map-container">
+<canvas id="mapCanvas"></canvas>
+<div class="map-toggles">
+<label><input type="checkbox" id="toggle-neighbors" checked onchange="draw()"> 周辺勢力を表示</label>
+<label><input type="checkbox" id="toggle-geography" checked onchange="draw()"> 地理名称を表示</label>
+</div>
+</div>
+<!-- 3. 詳細情報パネル -->
+<div class="info-panel">
+<div class="info-header">
+<div class="info-title" id="info-title">王朝を選択してください</div>
+<div id="info-subtitle" style="font-size:0.75rem; color:#6b7280;"></div>
+</div>
+<div class="info-content" id="info-content">
+<p style="color: #6b7280;">上の王朝ボタンまたは地図上のマーク・領域・名称をタップすると詳細情報が表示されます。</p>
+</div>
+</div>
+<script>
+/* ==========================================================================
+歴史データ定義 (高校世界史・共通テスト対応)
+========================================================================== */
+const BASE_WIDTH = 1000;
+const BASE_HEIGHT = 800;
+
+const geoFeatures = [
+{ name: "モンゴル高原", x: 500, y: 180, type: "region" },
+{ name: "タリム盆地", x: 220, y: 340, type: "region" },
+{ name: "チベット高原", x: 250, y: 520, type: "region" },
+{ name: "黄河", path: [[350,420],[420,320],[550,320],[580,360],[680,350]], type: "river" },
+{ name: "長江", path: [[280,560],[420,580],[520,530],[620,530],[700,480]], type: "river" }
+];
+
+const neighborDB = {
+xiongnu: { name: "匈奴", founder: "頭曼単于・冒頓単于", note: "騎馬遊牧民族。漢（高祖）を平城の戦いで破るが、武帝期に撃退される。", rel: "抗争・和親" },
+yuezhi: { name: "大月氏", founder: "-", note: "匈奴に追われアム川上流へ移動。張騫が同盟のため派遣された。", rel: "同盟交渉（失敗）" },
+nanyue: { name: "南越", founder: "趙佗", note: "嶺南地方の政権。前111年に漢の武帝に滅ぼされ9郡が置かれた。", rel: "征服・郡県化" },
+wusun: { name: "烏孫", founder: "-", note: "イリ地方の遊牧民。漢と結んで匈奴に対抗した。", rel: "同盟" },
+fuyu: { name: "夫余", founder: "-", note: "満州北部に存在した農耕牧畜民族。高句麗の母体。", rel: "朝貢" },
+koguryo: { name: "高句麗", founder: "朱蒙", note: "朝鮮半島北部から満州に拡大。隋・唐の遠征を退けるも後に滅亡。", rel: "抗争・対立" },
+wei: { name: "魏", founder: "曹丕", note: "三国の一つ。都は洛陽。卑弥呼に「親魏倭王」の称号を与える。", rel: "冊封" },
+wu: { name: "呉", founder: "孫権", note: "三国の一つ。都は建業（南京）。江南の開拓が進む。", rel: "対立" },
+shu: { name: "蜀", founder: "劉備", note: "三国の一つ。都は成都。諸葛亮の北伐で知られる。", rel: "対立" },
+rouran: { name: "柔然", founder: "社崙", note: "モンゴル高原の遊牧国家。北魏と激しく対立。可汗の称号を使用。", rel: "抗争" },
+tujue: { name: "突厥", founder: "土門", note: "ササン朝ペルシアと結びエフタルを滅ぼす。後に東西に分裂し唐に服属。", rel: "抗争・服属" },
+uyghur: { name: "ウイグル (回鶻)", founder: "骨力裴羅", note: "安史の乱で唐を援助。ソグド人の影響でマニ教を受容。", rel: "同盟・援助" },
+tubo: { name: "吐蕃", founder: "ソンツェン・ガンポ", note: "チベットを統一。唐の文成公主が嫁ぐ。チベット仏教の基盤。", rel: "和親・婚姻" },
+nanzhao: { name: "南詔", founder: "皮羅閣", note: "雲南地方のイ族・白族の政権。唐の律令制や文化を受容。", rel: "朝貢・抗争" },
+silla: { name: "新羅", founder: "-", note: "唐と結んで百済・高句麗を滅ぼし朝鮮半島を統一。", rel: "同盟・後に独立" },
+bohai: { name: "渤海", founder: "大祚栄", note: "靺鞨人と高句麗遺民の国家。「海東盛国」と称される。", rel: "朝貢・冊封" },
+khitan: { name: "遼 (契丹)", founder: "耶律阿保機", note: "燕雲十六州を獲得。宋と「澶淵の盟」を結び兄の国となる。二重統治体制。", rel: "澶淵の盟・圧迫" },
+xixia: { name: "西夏 (タングート)", founder: "李元昊", note: "シルクロードの交易路を抑える。宋から絹や茶の歳幣を受ける。", rel: "抗争・歳幣" },
+jin: { name: "金 (女真)", founder: "完顔阿骨打", note: "宋と結んで遼を滅ぼし、後に宋を攻めて靖康の変を引き起こす（北宋滅亡）。", rel: "靖康の変・圧迫" },
+dali: { name: "大理", founder: "段思平", note: "雲南地方の政権。後にモンゴル帝国（フビライ）に滅ぼされる。", rel: "交易" },
+goryeo: { name: "高麗", founder: "王建", note: "新羅を倒し朝鮮半島を統一。金属活字や高麗青磁で有名。", rel: "朝貢" },
+chagatai: { name: "チャガタイ＝ハン国", founder: "チャガタイ", note: "モンゴル帝国の分裂国家。中央アジアのオアシス地帯を支配。", rel: "同族国家" },
+ilkhanate: { name: "イル＝ハン国", founder: "フラグ", note: "アッバース朝を倒し西アジアを支配。イスラーム化が進む。", rel: "同族国家" },
+kipchak: { name: "キプチャク＝ハン国", founder: "バトゥ", note: "ロシアを長年支配（「タタールのくびき」）。", rel: "同族国家" },
+northern_yuan: { name: "北元・モンゴル", founder: "トゴン・テムル", note: "明に追われてモンゴル高原に後退した元の残党。後にタタール・オイラトに分裂。", rel: "北虜（抗争）" },
+jurchen: { name: "女真", founder: "-", note: "満州の農耕狩猟民族。後にヌルハチが統一し後金（清）を建国。", rel: "東鰌（抗争）" },
+ryukyu: { name: "琉球", founder: "尚巴志", note: "中継貿易で繁栄。明・清に深く朝貢した。", rel: "中継貿易・朝貢" },
+vietnam: { name: "ベトナム (黎朝等)", founder: "黎利", note: "明の永楽帝による一時的支配を脱し独立を維持。", rel: "朝貢・抵抗" },
+dzungar: { name: "ジュンガル", founder: "ガルダン＝ハン", note: "オイラト系最後の遊牧帝国。清の康熙帝・乾隆帝により滅亡。", rel: "征服・併合" },
+russia: { name: "ロシア帝国", founder: "ピョートル1世等", note: "ネルチンスク条約（1689年）で康熙帝と国境を画定。", rel: "ネルチンスク条約" }
+};
+
+const dynasties = [
+{
+id: "qin",
+name: "秦",
+period: "前221年〜前206年",
+capital: { name: "咸陽", cur: "西安付近", pos: [550, 430], note: "始皇帝の都。阿房宮や兵馬俑が有名。" },
+color: "rgba(239, 68, 68, 0.4)",
+path: [[500,380],[600,380],[650,450],[600,520],[500,500],[480,430]],
+neighbors: [
+{ key: "xiongnu", pos: [480, 230], size: [180, 80], color: "rgba(245, 158, 11, 0.3)" },
+{ key: "nanyue", pos: [550, 580], size: [120, 70], color: "rgba(16, 185, 129, 0.3)" }
+],
+events: [
+{ tag: "star", title: "中国初の統一王朝", desc: "前221年、始皇帝（政）が六国を滅ぼし統一。" },
+{ tag: "imp", title: "中央集権化政策", desc: "郡県制の全国適用、皇帝称号の使用、法家主義（李斯）。" },
+{ tag: "imp", title: "単位・文字の統一", desc: "度量衡・貨幣（半両銭）・車軌・文字（小篆）を統一。" },
+{ tag: "sub", title: "大規模土木工事", desc: "万里の長城修築（対匈奴）、焚書坑儒による思想統制。" }
+]
+},
+{
+id: "han",
+name: "漢 (前漢・後漢)",
+period: "前202年〜220年",
+capital: { name: "長安 / 洛陽", cur: "西安 / 洛陽", pos: [550, 430], note: "前漢は長安、後漢は洛陽（光武帝）を都とした。" },
+color: "rgba(59, 130, 246, 0.4)",
+path: [[420,320],[620,320],[680,400],[650,560],[500,560],[320,400],[320,350]],
+neighbors: [
+{ key: "xiongnu", pos: [480, 200], size: [200, 80], color: "rgba(245, 158, 11, 0.3)" },
+{ key: "yuezhi", pos: [120, 320], size: [100, 60], color: "rgba(139, 92, 246, 0.3)" },
+{ key: "wusun", pos: [220, 240], size: [90, 50], color: "rgba(236, 72, 153, 0.3)" }
+],
+events: [
+{ tag: "star", title: "武帝の最盛期", desc: "張騫を西域に派遣。匈奴を挟撃しようとし、シルクロード開通。" },
+{ tag: "imp", title: "郡国制から実質的郡県制", desc: "呉楚七国の乱を鎮圧し、諸侯の力を削ぐ。" },
+{ tag: "imp", title: "儒教の官学化", desc: "董仲舒の提案により五経博士を設置。" },
+{ tag: "sub", title: "専売制と経済統制", desc: "塩・鉄・酒の専売、均輸法・平準法の実施。" }
+]
+},
+{
+id: "threekingdoms",
+name: "三国時代",
+period: "220年〜280年",
+capital: { name: "洛陽 / 成都 / 建業", cur: "洛陽 / 成都 / 南京", pos: [600, 420], note: "魏（洛陽）、蜀（成都）、呉（建業）が拮抗。" },
+color: "rgba(168, 85, 247, 0.3)",
+path: [[450,350],[650,350],[680,550],[450,550]],
+neighbors: [
+{ key: "wei", pos: [560, 380], size: [120, 60], color: "rgba(239, 68, 68, 0.3)" },
+{ key: "shu", pos: [420, 480], size: [100, 70], color: "rgba(16, 185, 129, 0.3)" },
+{ key: "wu", pos: [600, 500], size: [110, 80], color: "rgba(59, 130, 246, 0.3)" }
+],
+events: [
+{ tag: "star", title: "赤壁の戦い (208年)", desc: "劉備・孫権の連合軍が曹操を破り、天下三分の計が確定。" },
+{ tag: "imp", title: "九品官人法の導入", desc: "魏の曹丕が開始。後に門閥貴族の形成につながる。" },
+{ tag: "sub", title: "江南の初期開発", desc: "呉による長江流域の本格的な開発が始まる。" }
+]
+},
+{
+id: "tang",
+name: "唐",
+period: "618年〜907年",
+capital: { name: "長安", cur: "陝西省 西安", pos: [550, 430], note: "国際的メガシティ。東西10km、南北8kmの碁盤の目状の都市構造。" },
+color: "rgba(16, 185, 129, 0.4)",
+path: [[250,300],[650,280],[720,420],[680,580],[450,580],[250,420]],
+neighbors: [
+{ key: "tujue", pos: [450, 180], size: [180, 70], color: "rgba(245, 158, 11, 0.3)" },
+{ key: "uyghur", pos: [500, 180], size: [160, 60], color: "rgba(236, 72, 153, 0.3)" },
+{ key: "tubo", pos: [220, 480], size: [160, 100], color: "rgba(139, 92, 246, 0.3)" },
+{ key: "nanzhao", pos: [420, 580], size: [90, 60], color: "rgba(6, 182, 212, 0.3)" },
+{ key: "silla", pos: [780, 360], size: [60, 70], color: "rgba(244, 63, 94, 0.3)" },
+{ key: "bohai", pos: [740, 240], size: [100, 70], color: "rgba(107, 114, 128, 0.3)" }
+],
+events: [
+{ tag: "star", title: "律令体制の確立", desc: "三省六部（中書・門下・尚書省）、均田制・租庸調制・府兵制。" },
+{ tag: "imp", title: "安史の乱 (755〜763年)", desc: "節度使の安禄山らが挙兵。唐の衰退の契機となり両税法（楊炎）へ移行。" },
+{ tag: "imp", title: "国際性豊かな文化", desc: "イラン系文化の流入、玄奘・義浄のインド渡航、李白・杜甫の文学。" },
+{ tag: "sub", title: "タラス河畔の戦い (751年)", desc: "アッバース朝に敗北。製紙法が西回りでイスラーム世界へ伝播。" }
+]
+},
+{
+id: "song",
+name: "宋 (北宋・南宋)",
+period: "960年〜1279年",
+capital: { name: "開封 / 臨安", cur: "河南 開封 / 浙江 杭州", pos: [630, 420], note: "北宋は開封（汴京）、靖康の変後は南宋として臨安（杭州）へ移都。" },
+color: "rgba(236, 72, 153, 0.4)",
+path: [[520,380],[680,380],[700,550],[520,550]],
+neighbors: [
+{ key: "khitan", pos: [620, 250], size: [150, 80], color: "rgba(245, 158, 11, 0.3)" },
+{ key: "xixia", pos: [400, 320], size: [110, 80], color: "rgba(139, 92, 246, 0.3)" },
+{ key: "jin", pos: [620, 220], size: [160, 100], color: "rgba(239, 68, 68, 0.3)" },
+{ key: "dali", pos: [420, 580], size: [90, 60], color: "rgba(6, 182, 212, 0.3)" },
+{ key: "goryeo", pos: [780, 320], size: [60, 80], color: "rgba(244, 63, 94, 0.3)" }
+],
+events: [
+{ tag: "star", title: "文治主義と科挙の完成", desc: "趙匡胤（太祖）が文治社会を確立。殿試の追加で皇帝専制強化。" },
+{ tag: "imp", title: "王安石の改革", desc: "新法（青苗法・免役法・保甲法など）による富国強兵策。旧法党と対立。" },
+{ tag: "imp", title: "靖康の変 (1127年)", desc: "金により徽宗・欽宗が連行され北宋滅亡。江南で南宋再興。" },
+{ tag: "sub", title: "三大発明の普及と商業発達", desc: "木版印刷・火薬・羅針盤。交子・会子（紙幣）の使用、新学説「朱子学」。" }
+]
+},
+{
+id: "yuan",
+name: "元",
+period: "1271年〜1368年",
+capital: { name: "大都", cur: "北京", pos: [640, 330], note: "フビライ＝ハンが建設。現在の北京の基礎。" },
+color: "rgba(245, 158, 11, 0.4)",
+path: [[150,200],[750,200],[800,400],[720,600],[300,600],[150,400]],
+neighbors: [
+{ key: "chagatai", pos: [180, 300], size: [140, 80], color: "rgba(168, 85, 247, 0.3)" },
+{ key: "ilkhanate", pos: [80, 420], size: [110, 80], color: "rgba(59, 130, 246, 0.3)" },
+{ key: "kipchak", pos: [120, 150], size: [120, 70], color: "rgba(16, 185, 129, 0.3)" },
+{ key: "goryeo", pos: [780, 320], size: [60, 80], color: "rgba(244, 63, 94, 0.3)" }
+],
+events: [
+{ tag: "star", title: "モンゴル帝国の発展", desc: "フビライが南宋を滅ぼし（1279年）、中国全土を支配。" },
+{ tag: "imp", title: "身分制（モンゴル人至上主義）", desc: "モンゴル人、色目人（優遇）＞漢人、南人（差別）。" },
+{ tag: "imp", title: "東西交流の活発化", desc: "駅伝制（ジャムチ）の整備。マルコ＝ポーロ、バトゥータ来訪。" },
+{ tag: "sub", title: "交鈔の発行と庶民文化", desc: "銀本位制と紙幣交鈔。元曲（『西廂記』など）が流行。" }
+]
+},
+{
+id: "ming",
+name: "明",
+period: "1368年〜1644年",
+capital: { name: "南京 → 北京", cur: "南京 → 北京", pos: [640, 330], note: "朱元璋は南京を都としたが、永楽帝が靖難の役ののち北京へ遷都。" },
+color: "rgba(239, 68, 68, 0.4)",
+path: [[480,320],[680,300],[720,400],[680,560],[480,560]],
+neighbors: [
+{ key: "northern_yuan", pos: [480, 180], size: [180, 80], color: "rgba(245, 158, 11, 0.3)" },
+{ key: "jurchen", pos: [720, 200], size: [100, 70], color: "rgba(107, 114, 128, 0.3)" },
+{ key: "ryukyu", pos: [820, 480], size: [50, 40], color: "rgba(236, 72, 153, 0.3)" },
+{ key: "vietnam", pos: [520, 600], size: [70, 60], color: "rgba(16, 185, 129, 0.3)" }
+],
+events: [
+{ tag: "star", title: "漢民族王朝の復活", desc: "朱元璋（洪武帝）が明を建国。六部の大理寺直属化で皇帝独裁化。" },
+{ tag: "imp", title: "鄭和の大遠征", desc: "永楽帝の命で南海遠征。朝貢秩序の拡大。" },
+{ tag: "imp", title: "北虜南倭", desc: "北のモンゴル（オイラト・タタール）と南の倭寇に苦しむ（土木の変など）。" },
+{ tag: "sub", title: "一条鞭法と銀流通", desc: "税制を銀納に統一。陽明学の興起（王陽明）。" }
+]
+},
+{
+id: "qing",
+name: "清",
+period: "1636年〜1912年",
+capital: { name: "北京", cur: "北京", pos: [640, 330], note: "紫禁城（故宮）を皇宮として使用。" },
+color: "rgba(6, 182, 212, 0.4)",
+path: [[200,200],[780,200],[820,350],[720,600],[250,600],[180,380]],
+neighbors: [
+{ key: "dzungar", pos: [220, 260], size: [140, 80], color: "rgba(139, 92, 246, 0.3)" },
+{ key: "russia", pos: [400, 100], size: [300, 60], color: "rgba(239, 68, 68, 0.3)" }
+],
+events: [
+{ tag: "star", title: "最大領土の形成", desc: "康熙帝・雍正帝・乾隆帝の三代130年で「藩部」（チベット・新彊・蒙古）を拡大。" },
+{ tag: "imp", title: "満漢併用と懐柔・威圧", desc: "満州八旗の維持、満漢共用。弁髪・禁書の強制の一方で軍機処の設置。" },
+{ tag: "imp", title: "地丁銀制と貿易統制", desc: "人頭税を地税に繰り込む。広州1港制限（公行による独占）。" },
+{ tag: "sub", title: "ネルチンスク条約 (1689年)", desc: "対等な対外条約でロシアとスタノヴォイ山脈を国境に指定。" }
+]
+}
+];
+
+let currentDynastyIdx = 0;
+let mode = 'normal';
+let autoPlayTimer = null;
+let isAutoPlaying = false;
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('map-container');
+
+function resizeCanvas() {
+const rect = container.getBoundingClientRect();
+canvas.width = rect.width;
+canvas.height = rect.height;
+draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function scaleX(val) { return (val / BASE_WIDTH) * canvas.width; }
+function scaleY(val) { return (val / BASE_HEIGHT) * canvas.height; }
+function unscaleX(val) { return (val / canvas.width) * BASE_WIDTH; }
+function unscaleY(val) { return (val / canvas.height) * BASE_HEIGHT; }
+
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+const dyn = dynasties[currentDynastyIdx];
+const showNeighbors = document.getElementById('toggle-neighbors').checked;
+const showGeo = document.getElementById('toggle-geography').checked;
+
+if (showGeo) {
+geoFeatures.forEach(f => {
+if (f.type === 'river') {
+ctx.beginPath();
+ctx.strokeStyle = '#93c5fd';
+ctx.lineWidth = 3;
+f.path.forEach((pt, i) => {
+if (i === 0) ctx.moveTo(scaleX(pt[0]), scaleY(pt[1]));
+else ctx.lineTo(scaleX(pt[0]), scaleY(pt[1]));
+});
+ctx.stroke();
+ctx.fillStyle = '#1e40af';
+ctx.font = Math.max(10, scaleX(12)) + "px sans-serif";
+ctx.fillText(f.name, scaleX(f.path[f.path.length-1][0] + 5), scaleY(f.path[f.path.length-1][1]));
+} else if (f.type === 'region') {
+ctx.fillStyle = '#9ca3af';
+ctx.font = "italic " + Math.max(10, scaleX(13)) + "px sans-serif";
+ctx.fillText(f.name, scaleX(f.x), scaleY(f.y));
+}
+});
+}
+
+if (showNeighbors && dyn.neighbors) {
+dyn.neighbors.forEach(n => {
+ctx.fillStyle = n.color;
+ctx.beginPath();
+if (ctx.roundRect) {
+ctx.roundRect(scaleX(n.pos[0]), scaleY(n.pos[1]), scaleX(n.size[0]), scaleY(n.size[1]), 8);
+} else {
+ctx.rect(scaleX(n.pos[0]), scaleY(n.pos[1]), scaleX(n.size[0]), scaleY(n.size[1]));
+}
+ctx.fill();
+ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+ctx.stroke();
+
+const info = neighborDB[n.key];
+ctx.fillStyle = '#1f2937';
+ctx.font = "bold " + Math.max(11, scaleX(14)) + "px sans-serif";
+ctx.textAlign = 'center';
+const text = (mode === 'memorize') ? '？？？' : (info ? info.name : n.key);
+ctx.fillText(text, scaleX(n.pos[0] + n.size[0]/2), scaleY(n.pos[1] + n.size[1]/2 + 5));
+ctx.textAlign = 'left';
+});
+}
+
+if (dyn.path) {
+ctx.beginPath();
+dyn.path.forEach((pt, i) => {
+if (i === 0) ctx.moveTo(scaleX(pt[0]), scaleY(pt[1]));
+else ctx.lineTo(scaleX(pt[0]), scaleY(pt[1]));
+});
+ctx.closePath();
+ctx.fillStyle = dyn.color;
+ctx.fill();
+ctx.strokeStyle = '#b91c1c';
+ctx.lineWidth = 2;
+ctx.stroke();
+
+ctx.fillStyle = '#991b1b';
+ctx.font = "bold " + Math.max(16, scaleX(22)) + "px sans-serif";
+const center = dyn.path[0];
+ctx.fillText(dyn.name, scaleX(center[0] + 20), scaleY(center[1] + 40));
+}
+
+if (dyn.capital) {
+const cx = scaleX(dyn.capital.pos[0]);
+const cy = scaleY(dyn.capital.pos[1]);
+ctx.font = Math.max(18, scaleX(24)) + "px sans-serif";
+ctx.fillText('📍', cx - 12, cy + 8);
+ctx.font = "bold " + Math.max(11, scaleX(13)) + "px sans-serif";
+ctx.fillStyle = '#111827';
+const capText = (mode === 'memorize') ? '📍 ？？？' : '📍 ' + dyn.capital.name;
+ctx.fillText(capText, cx + 12, cy + 4);
+}
+}
+
+canvas.addEventListener('click', function(e) {
+const rect = canvas.getBoundingClientRect();
+const clickX = unscaleX(e.clientX - rect.left);
+const clickY = unscaleY(e.clientY - rect.top);
+const dyn = dynasties[currentDynastyIdx];
+
+if (dyn.capital) {
+const dist = Math.hypot(clickX - dyn.capital.pos[0], clickY - dyn.capital.pos[1]);
+if (dist < 30) {
+showCapitalInfo(dyn);
+return;
+}
+}
+
+if (dyn.neighbors) {
+for (let n of dyn.neighbors) {
+if (clickX >= n.pos[0] && clickX <= n.pos[0] + n.size[0] &&
+clickY >= n.pos[1] && clickY <= n.pos[1] + n.size[1]) {
+showNeighborInfo(n.key, dyn.name);
+return;
+}
+}
+}
+
+selectDynasty(currentDynastyIdx);
+});
+
+function initButtons() {
+const bar = document.getElementById('dynasty-bar');
+bar.innerHTML = '';
+dynasties.forEach((d, idx) => {
+const btn = document.createElement('button');
+btn.className = 'dynasty-btn ' + (idx === currentDynastyIdx ? 'active' : '');
+btn.innerText = d.name;
+btn.onclick = () => {
+stopAutoPlay();
+selectDynasty(idx);
+};
+bar.appendChild(btn);
+});
+}
+
+function selectDynasty(idx) {
+currentDynastyIdx = idx;
+const dyn = dynasties[idx];
+
+const btns = document.querySelectorAll('.dynasty-btn');
+btns.forEach((b, i) => b.classList.toggle('active', i === idx));
+
+draw();
+
+document.getElementById('info-title').innerText = dyn.name + " (" + dyn.period + ")";
+document.getElementById('info-subtitle').innerText = "都：" + (dyn.capital ? dyn.capital.name : 'なし');
+
+let html = '';
+if (mode === 'memorize') {
+html += '<div style="padding: 10px; background: #fff3cd; border-radius: 4px; margin-bottom: 10px;"><strong>💡 暗記モード発動中</strong><br>地図上の「？？？」や📍マークをタップして名称と関係性を確認しよう！</div>';
+}
+html += '<h4 style="margin-bottom:8px; color:#374151;">【高校世界史 重要ポイント】</h4>';
+dyn.events.forEach(ev => {
+let tagClass = 'tag-sub';
+let tagName = '補足';
+if (ev.tag === 'star') { tagClass = 'tag-star'; tagName = '⭐最重要'; }
+if (ev.tag === 'imp') { tagClass = 'tag-imp'; tagName = '🔸重要'; }
+html += '<div class="item-card"><div><span class="tag ' + tagClass + '">' + tagName + '</span><strong>' + ev.title + '</strong></div><div style="color:#4b5563; margin-top:2px;">' + ev.desc + '</div></div>';
+});
+document.getElementById('info-content').innerHTML = html;
+}
+
+function showCapitalInfo(dyn) {
+const cap = dyn.capital;
+document.getElementById('info-title').innerText = '📍 都：' + cap.name;
+document.getElementById('info-subtitle').innerText = dyn.name + ' の都';
+let html = '<div class="item-card"><h4>現代の都市名</h4><p>' + cap.cur + '</p></div><div class="item-card"><h4>都に関する重要事項</h4><p>' + cap.note + '</p></div>';
+document.getElementById('info-content').innerHTML = html;
+}
+
+function showNeighborInfo(key, dynName) {
+const n = neighborDB[key];
+if (!n) return;
+document.getElementById('info-title').innerText = '🤝 周辺勢力：' + n.name;
+document.getElementById('info-subtitle').innerText = dynName + ' 時代の関係';
+let html = '<div class="item-card" style="border-left-color: #f59e0b;"><h4>' + dynName + 'との関係</h4><p><strong>' + n.rel + '</strong></p></div><div class="item-card"><h4>建国者・指導者</h4><p>' + n.founder + '</p></div><div class="item-card"><h4>入試頻出メモ</h4><p>' + n.note + '</p></div>';
+document.getElementById('info-content').innerHTML = html;
+}
+
+function setMode(newMode) {
+mode = newMode;
+document.getElementById('btn-normal').classList.toggle('active', mode === 'normal');
+document.getElementById('btn-memorize').classList.toggle('active', mode === 'memorize');
+selectDynasty(currentDynastyIdx);
+}
+
+function toggleAutoPlay() {
+if (isAutoPlaying) {
+stopAutoPlay();
+} else {
+startAutoPlay();
+}
+}
+
+function startAutoPlay() {
+isAutoPlaying = true;
+document.getElementById('btn-auto').classList.add('active');
+document.getElementById('btn-auto').innerText = '⏸ 停止';
+autoPlayTimer = setInterval(() => {
+currentDynastyIdx = (currentDynastyIdx + 1) % dynasties.length;
+selectDynasty(currentDynastyIdx);
+}, 4000);
+}
+
+function stopAutoPlay() {
+isAutoPlaying = false;
+document.getElementById('btn-auto').classList.remove('active');
+document.getElementById('btn-auto').innerText = '▶ 自動再生';
+if (autoPlayTimer) clearInterval(autoPlayTimer);
+}
+
+window.onload = () => {
+initButtons();
+resizeCanvas();
+selectDynasty(0);
+};
+</script>
+</body>
+</html>
